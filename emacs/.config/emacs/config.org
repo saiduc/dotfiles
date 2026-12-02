@@ -197,7 +197,7 @@ This gives a nice startup page when Emacs first runs
   :straight t
   :diminish page-break-lines-mode
   :init
-  (setq initial-buffer-choice (lambda () (get-buffer "*dashboard*")))
+  ;; (setq initial-buffer-choice (lambda () (get-buffer "*dashboard*")))
   (setq dashboard-icon-type 'all-the-icons)
   (setq dashboard-startup-banner 'logo)
   (setq dashboard-banner-logo-title "It is only with the heart that one can see rightly; what is essential is invisible to the eye.")
@@ -1080,39 +1080,6 @@ This lets me view PDFs in Emacs (better than simply with doc-view)
   (elfeed-protocol-enable))
 #+end_src
 
-** Music
-I use this for playing music from Navidrome
-#+begin_src emacs-lisp
-(use-package supersonic
-  :straight t
-  :defer t
-  :commands supersonic
-  :bind (("C-c m" . supersonic)
-         (:map supersonic-artist-mode-map ("<return>" . supersonic-open-album))
-         (:map supersonic-album-mode-map ("<return>" . supersonic-open-tracks))
-         (:map supersonic-album-type-mode-map ("<return>" . supersonic-open-tracks))
-         (:map supersonic-search-mode-map ("<return>" . supersonic-open-search-result))
-         (:map supersonic-tracks-mode-map ("<return>" . supersonic-play-tracks)))
-  :init
-  (setq supersonic-host "http://192.168.0.249:4533") ;; see "Connecting to a Subsonic server"
-  (setq supersonic-enable-scrobbling t)
-  ;; Rows, top to bottom: art, waveform, label, buttons.
-  (setq supersonic-now-playing-layout-functions
-	(list #'supersonic-now-playing-layout-art
-	      #'supersonic-now-playing-layout-waveform
-	      #'supersonic-now-playing-layout-label
-	      #'supersonic-now-playing-layout-buttons))
-  :config
-  (add-to-list 'display-buffer-alist
-	       `(,supersonic-now-playing-buffer-name
-		 (display-buffer-in-side-window)
-		 (side . right)
-		 (window-width . 0.3)))
-  (setq supersonic-art-overlay-layers
-	(remove #'supersonic-art-overlay-layer-waveform supersonic-art-overlay-layers))
-  (supersonic-mpris-mode 1))
-#+end_src
-
 ** Anime
 Elfeed-style Emacs frontend for [[https://github.com/pystardust/ani-cli][ani-cli]]. Completely agnostic of
 ani-cli internals — just manages a follow list and launches ani-cli in
@@ -1139,7 +1106,10 @@ history file.
   :defer t
   :commands (ani-cli)
   :init
-  (setq ani-cli-use-vlc nil))
+  (setq ani-cli-use-vlc nil)
+  (setq ani-cli-environment-variables
+	'(("ANI_CLI_QUALITY" . "1080")
+          ("ANI_CLI_MODE" . "sub"))))
 #+end_src
 
 * Programming
@@ -1324,7 +1294,7 @@ DAP Mode is used for debugging
   :straight t
   :defer t
   :hook ((lsp-mode . dap-mode)
-	     (dap-stopped . (lambda (arg) (call-interactively #'dap-hydra))))
+	 (dap-stopped . (lambda (arg) (call-interactively #'dap-hydra))))
   :init
   (setq dap-auto-configure-features '(locals expressions))
   :config
@@ -1441,55 +1411,24 @@ Get nice sphinx doc generation
   :straight t
   :defer t
   :diminish sphinx-doc-mode
-  :hook (python-mode . sphinx-doc-mode))
-#+end_src
-
-** Jupyter
-I use Emacs Jupyter for jupyter notebooks when I can, as EIN can be a little buggy
-#+begin_src emacs-lisp
-(use-package jupyter
-  :straight t
-  :defer t
-  :after org
-  :init
-  (setq org-babel-default-header-args:jupyter-python '((:async . "yes")
-                                                       (:session . "py")
-                                                       (:kernel . "python3")
-						       (:pandoc . "t")))
-
-  ;; function to load jupyter package and get kernelspecs from current python env
-  (defun my/jupyter-refresh-kernelspecs ()
-    "Refresh Jupyter kernelspecs"
-    (interactive)
-    (require 'jupyter)
-    (jupyter-available-kernelspecs t))
-
-  (add-to-list 'org-structure-template-alist '("j" . "src jupyter-python"))
-
-  :bind (:map jupyter-org-interaction-mode-map ("C-c h" . nil))
-  :hook ((conda-postactivate . my/jupyter-refresh-kernelspecs)
-	   (conda-postdeactivate . my/jupyter-refresh-kernelspecs)))
+  :hook ((python-mode . (lambda () (general-define-key
+				   :keymaps 'python-mode-map
+				   :prefix lsp-keymap-prefix
+				   "a" '(:ignore t :which-key "code actions")
+				   "ad" '(sphinx-doc :which-key "add function docstring"))))
+	 (python-mode . sphinx-doc-mode)))
 #+end_src
 
 Set up export to Jupyter notebooks
 #+begin_src emacs-lisp
-(use-package ox-ipynb
-  :straight (ox-ipynb :type git :host github :repo "jkitchin/ox-ipynb")
+(use-package ox-ipynb-v2
+  :straight (ox-ipynb-v2 :type git :host github :repo "jkitchin/ox-ipynb")
   :defer t
   :init
   (defun my/load-ox-ipynb ()
     "Loads ox ipynb"
     (interactive)
-    (lambda () (require 'ox-ipynb))))
-#+end_src
-
-Function to run jupyter-lab command and open xwidget buffer with client
-#+begin_src emacs-lisp
-(defun my/jupyter-lab ()
-  (interactive)
-  (async-shell-command "bash ~/dotfiles/scripts/run_jupyter_in_emacs.sh")
-  (switch-to-buffer-other-window "*Async Shell Command*")
-  (delete-window))
+    (lambda () (require 'ox-ipynb-v2))))
 #+end_src
 
 ** LaTeX

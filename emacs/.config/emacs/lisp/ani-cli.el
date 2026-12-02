@@ -45,6 +45,18 @@
   :type 'boolean
   :group 'ani-cli)
 
+(defcustom ani-cli-extra-args nil
+  "Additional command-line arguments passed to every ani-cli invocation."
+  :type '(repeat string)
+  :group 'ani-cli)
+
+(defcustom ani-cli-environment-variables nil
+  "Environment variables to set when running ani-cli.
+  Each entry should be a cons cell (VARIABLE . VALUE)."
+  :type '(alist :key-type (string :tag "Variable")
+                :value-type (string :tag "Value"))
+  :group 'ani-cli)
+
 ;; --- Persistence ---
 
 (defvar ani-cli--follows nil
@@ -88,8 +100,7 @@ Does fuzzy matching on the anime name portion."
 
 ;; --- Launching ani-cli ---
 (defun ani-cli--run (args)
-  "Run ani-cli with ARGS in a Ghostel buffer.
-The buffer is killed automatically when ani-cli exits."
+  "Run ani-cli with ARGS in a Ghostel buffer."
   (let ((buf-name "*ani-cli-play*"))
     (when-let ((buf (get-buffer buf-name)))
       (kill-buffer buf))
@@ -97,14 +108,22 @@ The buffer is killed automatically when ani-cli exits."
            (win (display-buffer-in-side-window
                  buf
                  '((side . bottom)
-                   (window-height . 0.2)))))
-      ;; Launch ani-cli directly inside Ghostel.
-      (ghostel-exec buf ani-cli-command
-		    (if ani-cli-use-vlc
-			(cons "-v" args)
-                      args))
+                   (window-height . 0.2))))
+           (command-args
+            (append
+             (when ani-cli-use-vlc '("-v"))
+             ani-cli-extra-args
+             args))
+           ;; Make environment changes local to this process launch.
+           (process-environment (copy-sequence process-environment)))
 
-      ;; Preserve the original vterm behaviour.
+      ;; Apply custom environment variables.
+      (dolist (entry ani-cli-environment-variables)
+        (setenv (car entry) (cdr entry)))
+
+      ;; Launch ani-cli.
+      (ghostel-exec buf ani-cli-command command-args)
+
       (with-current-buffer buf
         (setq-local ghostel-kill-buffer-on-exit t))
 
